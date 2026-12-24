@@ -425,7 +425,7 @@
     <nav class="side-nav" id="sideNav">
       <button class="nav-btn active" data-tab="transaction"><svg class="icon"><use href="#i-plus"/></svg>Add Entry</button>
       <button class="nav-btn" data-tab="coconut"><svg class="icon"><use href="#i-coconut"/></svg>Coconut Income</button>
-      <button class="nav-btn" data-tab="wallets"><svg class="icon"><use href="#i-wallet"/></svg>Gokul &amp; Boopathy</button>
+      <button class="nav-btn" data-tab="wallets"><svg class="icon"><use href="#i-wallet"/></svg>Wallets</button>
       <button class="nav-btn" data-tab="recent"><svg class="icon"><use href="#i-list"/></svg>Recent</button>
       <button class="nav-btn" data-tab="analytics"><svg class="icon"><use href="#i-chart"/></svg>Analytics</button>
       <button class="nav-btn" data-tab="categories"><svg class="icon"><use href="#i-gear"/></svg>Settings</button>
@@ -701,6 +701,21 @@
       <!-- RECENT -->
       <section id="recent" class="view">
         <div class="view-head"><h2><svg class="icon"><use href="#i-list"/></svg>Recent Transactions</h2></div>
+        <div class="panel form-wide">
+          <div class="row">
+            <div class="form-group"><label>From date</label><input type="date" id="filterFrom"></div>
+            <div class="form-group"><label>To date</label><input type="date" id="filterTo"></div>
+          </div>
+          <div class="row">
+            <div class="form-group"><label>Type</label><select id="filterType"><option value="">All types</option></select></div>
+            <div class="form-group"><label>Category</label><select id="filterCategory"><option value="">All categories</option></select></div>
+          </div>
+          <div class="row">
+            <button class="btn btn-primary" id="filterApplyBtn" onclick="applyTxFilters()">Filter</button>
+            <button class="btn btn-secondary" onclick="clearTxFilters()">Clear</button>
+          </div>
+        </div>
+        <div class="view-caption" id="filterInfo" style="margin:0 0 10px;"></div>
         <div id="recentList"></div>
       </section>
 
@@ -1460,7 +1475,7 @@ function switchTab(tabName){
     }
 
     if (tabName === 'categories') loadCategories();
-    else if (tabName === 'recent') loadRecentTransactions();
+    else if (tabName === 'recent') { if (txFilters) searchTransactions(); else loadRecentTransactions(); }
     else if (tabName === 'analytics') loadAnalytics();
     else if (tabName === 'wallets') loadWallets();
 }
@@ -1634,6 +1649,7 @@ function populateDropdowns() {
     document.getElementById('txPaidBy').innerHTML = '<option value="">-- Select --</option>' +
         categories.familyMembers.map(f => `<option value="${f}">${f}</option>`).join('');
 
+    populateFilterDropdowns();
     updateCategoryDropdown();
 }
 
@@ -1779,18 +1795,18 @@ function resetTransactionForm() {
 }
 
 function editTransactionFromList(row) {
-    const tx = recentTransactionsData.find(t => t.row === row);
+    const tx = (txFilters ? txResults : recentTransactionsData).find(t => t.row === row);
     if (!tx) return;
 
     document.getElementById('txEditRow').value = row;
     document.getElementById('txDate').value = tx.rawDate || '';
-    document.getElementById('txType').value = tx.type || '';
+    selectKeepingValue('txType', tx.type);
     updateCategoryDropdown();
-    document.getElementById('txCategory').value = tx.category || '';
+    selectKeepingValue('txCategory', tx.category);
     document.getElementById('txDescription').value = tx.description || '';
     document.getElementById('txAmount').value = tx.amount || '';
-    document.getElementById('txPaymentMethod').value = tx.paymentMethod || '';
-    document.getElementById('txPaidBy').value = tx.paidBy || '';
+    selectKeepingValue('txPaymentMethod', tx.paymentMethod);
+    selectKeepingValue('txPaidBy', tx.paidBy);
     document.getElementById('txDealer').value = tx.dealer || '';
     document.getElementById('txNotes').value = tx.notes || '';
 
@@ -2186,10 +2202,25 @@ function loadRecentTransactions(forceRefresh = false) {
 }
 
 function renderRecentTransactions() {
+    // While a filter is on, keep showing the filtered results.
+    if (txFilters) { renderFilteredTransactions(); return; }
+
     const data = recentTransactionsData || [];
 
     if (data.length > 0) {
-        const html = data.slice().reverse().map(tx => `
+        const html = data.slice().reverse().map(transactionCardHTML).join('');
+        document.getElementById('recentList').innerHTML = html + showMoreRowHTML();
+    } else {
+        document.getElementById('recentList').innerHTML = `
+            <div class="empty-state">
+                <svg class="icon"><use href="#i-notes"/></svg>
+                <p>No transactions yet</p>
+            </div>` + showMoreRowHTML();
+    }
+}
+
+function transactionCardHTML(tx) {
+    return `
             <div class="card ${parseFloat(tx.income) > 0 ? 'income' : 'expense'}">
                 <div class="card-header">
                     <div class="card-title">${tx.category}</div>
@@ -2208,16 +2239,101 @@ function renderRecentTransactions() {
                         <svg class="icon" style="width:12px;height:12px;"><use href="#i-edit"/></svg>Edit
                     </button>
                 </div>
-            </div>
-        `).join('');
-        document.getElementById('recentList').innerHTML = html + showMoreRowHTML();
-    } else {
-        document.getElementById('recentList').innerHTML = `
-            <div class="empty-state">
-                <svg class="icon"><use href="#i-notes"/></svg>
-                <p>No transactions yet</p>
-            </div>` + showMoreRowHTML();
+            </div>`;
+}
+
+// ---------------------------------------------------------
+// FILTERS (search the whole Transactions sheet)
+// ---------------------------------------------------------
+let txFilters = null;      // null = normal "recent" list
+let txResults = [];
+let txTotal = 0;
+let txSearchId = 0;        // ignores replies from older searches
+
+function populateFilterDropdowns() {
+    const fill = (id, label, values) => {
+        const select = document.getElementById(id);
+        const current = select.value;
+        select.innerHTML = `<option value="">${label}</option>` +
+            values.map(v => `<option value="${v}">${v}</option>`).join('');
+        select.value = values.includes(current) ? current : '';
+    };
+    fill('filterType', 'All types', categories.transactionTypes);
+    fill('filterCategory', 'All categories',
+        [...new Set([...categories.expenseCategories, ...categories.incomeCategories])]);
+}
+
+function applyTxFilters() {
+    const filters = {
+        from: document.getElementById('filterFrom').value,
+        to: document.getElementById('filterTo').value,
+        type: document.getElementById('filterType').value,
+        category: document.getElementById('filterCategory').value
+    };
+    if (!Object.values(filters).some(Boolean)) { clearTxFilters(); return; }
+    if (filters.from && filters.to && filters.from > filters.to) {
+        showToast('From date is after To date', 'error');
+        return;
     }
+    txFilters = filters;
+    searchTransactions();
+}
+
+function clearTxFilters() {
+    ['filterFrom', 'filterTo', 'filterType', 'filterCategory']
+        .forEach(id => document.getElementById(id).value = '');
+    txFilters = null;
+    txResults = [];
+    txSearchId++;
+    document.getElementById('filterInfo').textContent = '';
+    loadRecentTransactions().catch(e => console.error(e));
+}
+
+function searchTransactions() {
+    const searchId = ++txSearchId;
+    const info = document.getElementById('filterInfo');
+    const list = document.getElementById('recentList');
+    info.textContent = '';
+    list.innerHTML = '<div class="section-spinner"><div class="ring"></div><span>Searching…</span></div>';
+
+    const params = new URLSearchParams({ action: 'searchTransactions', ...txFilters });
+    fetch(DEPLOYMENT_URL + '?' + params)
+        .then(r => r.json())
+        .then(data => {
+            if (searchId !== txSearchId) return;
+            if (!data.success || !Array.isArray(data.transactions)) {
+                throw new Error(data.error || 'Search failed');
+            }
+            txResults = data.transactions;
+            txTotal = data.total;
+            renderFilteredTransactions();
+        })
+        .catch(e => {
+            if (searchId !== txSearchId) return;
+            txResults = [];
+            list.innerHTML = '<p style="color:var(--coral);font-size:12.5px;">Couldn\'t search. Please try again.</p>';
+            console.error('Search failed:', e);
+        });
+}
+
+function renderFilteredTransactions() {
+    document.getElementById('filterInfo').textContent = txTotal > txResults.length
+        ? `Showing latest ${txResults.length} of ${txTotal} matches. Narrow the dates to see the rest.`
+        : `${txTotal} match${txTotal === 1 ? '' : 'es'}`;
+    document.getElementById('recentList').innerHTML = txResults.length
+        ? txResults.map(transactionCardHTML).join('')
+        : '<div class="empty-state"><p>No transactions match these filters</p></div>';
+}
+
+// Older entries may use a value that was since removed from Settings.
+// Add it to the dropdown so editing does not silently blank it.
+function selectKeepingValue(id, value) {
+    const select = document.getElementById(id);
+    value = String(value || '');
+    if (value && !Array.from(select.options).some(o => o.value === value)) {
+        select.add(new Option(value, value));
+    }
+    select.value = value;
 }
 
 function showMoreRowHTML(){
