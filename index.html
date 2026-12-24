@@ -314,6 +314,7 @@
   body.mode-mobile .content{padding-bottom:78px;}
   body.mode-mobile .stat-grid{grid-template-columns:repeat(2,1fr);}
   body.mode-mobile .row{grid-template-columns:1fr 1fr;}
+  body.mode-desktop .wallet-grid{grid-template-columns:1fr 1fr;}
 
   body.mode-desktop{background:#EDE7D6;}
   body.mode-desktop .app{max-width:1240px;margin:22px auto;border-radius:18px;overflow:hidden;box-shadow:var(--shadow-lg);min-height:calc(100vh - 44px);}
@@ -424,6 +425,7 @@
     <nav class="side-nav" id="sideNav">
       <button class="nav-btn active" data-tab="transaction"><svg class="icon"><use href="#i-plus"/></svg>Add Entry</button>
       <button class="nav-btn" data-tab="coconut"><svg class="icon"><use href="#i-coconut"/></svg>Coconut Income</button>
+      <button class="nav-btn" data-tab="wallets"><svg class="icon"><use href="#i-wallet"/></svg>Gokul &amp; Boopathy</button>
       <button class="nav-btn" data-tab="recent"><svg class="icon"><use href="#i-list"/></svg>Recent</button>
       <button class="nav-btn" data-tab="analytics"><svg class="icon"><use href="#i-chart"/></svg>Analytics</button>
       <button class="nav-btn" data-tab="categories"><svg class="icon"><use href="#i-gear"/></svg>Settings</button>
@@ -655,6 +657,47 @@
         </div>
       </section>
 
+      <!-- WALLETS: Gokul & Boopathy (separate from the main ledger) -->
+      <section id="wallets" class="view">
+        <div class="view-head form-wide">
+          <h2><svg class="icon"><use href="#i-wallet"/></svg>Wallets</h2>
+          <button class="btn btn-secondary" style="width:auto;padding:6px 12px;font-size:10.5px;" onclick="loadWallets()">Refresh</button>
+        </div>
+
+        <div class="stat-grid wallet-grid form-wide">
+          <div class="stat-card"><div class="slabel">Amount with Gokul</div><div class="svalue" id="walletGokul">—</div></div>
+          <div class="stat-card"><div class="slabel">Amount with Boopathy</div><div class="svalue" id="walletBoopathy">—</div></div>
+        </div>
+
+        <div class="panel form-wide">
+          <div class="form-group">
+            <label><svg class="icon"><use href="#i-list"/></svg>What happened</label>
+            <select id="walletAction">
+              <option value="Boopathy|Gokul">Boopathy sent to Gokul</option>
+              <option value="Gokul|Boopathy">Gokul sent to Boopathy</option>
+            </select>
+          </div>
+          <div class="row">
+            <div class="form-group">
+              <label><svg class="icon"><use href="#i-calendar"/></svg>Date</label>
+              <input type="date" id="walletDate">
+            </div>
+            <div class="form-group">
+              <label><svg class="icon"><use href="#i-wallet"/></svg>Amount (₹)</label>
+              <input type="number" id="walletAmount" placeholder="0.00" step="0.01" min="0.01" inputmode="decimal">
+            </div>
+          </div>
+          <div class="form-group">
+            <label><svg class="icon"><use href="#i-notes"/></svg>Notes</label>
+            <input type="text" id="walletNotes" placeholder="e.g., GPay">
+          </div>
+          <button class="btn btn-primary" id="walletSubmitBtn" onclick="addWalletEntry()" disabled><svg class="icon" style="width:15px;height:15px;"><use href="#i-check"/></svg>Save</button>
+        </div>
+
+        <div class="section-title form-wide">History</div>
+        <div id="walletList" class="form-wide"></div>
+      </section>
+
       <!-- RECENT -->
       <section id="recent" class="view">
         <div class="view-head"><h2><svg class="icon"><use href="#i-list"/></svg>Recent Transactions</h2></div>
@@ -734,6 +777,7 @@
     <nav class="mobile-nav" id="mobileNav">
       <button class="nav-btn active" data-tab="transaction"><svg class="icon"><use href="#i-plus"/></svg>Add</button>
       <button class="nav-btn" data-tab="coconut"><svg class="icon"><use href="#i-coconut"/></svg>Coconut</button>
+      <button class="nav-btn" data-tab="wallets"><svg class="icon"><use href="#i-wallet"/></svg>Wallets</button>
       <button class="nav-btn" data-tab="recent"><svg class="icon"><use href="#i-list"/></svg>Recent</button>
       <button class="nav-btn" data-tab="analytics"><svg class="icon"><use href="#i-chart"/></svg>Stats</button>
       <button class="nav-btn" data-tab="categories"><svg class="icon"><use href="#i-gear"/></svg>Settings</button>
@@ -949,7 +993,8 @@ const PAGE_TITLES = {
   coconut: ['Coconut Income', 'Log a dealer settlement'],
   recent: ['Recent Transactions', 'Everything you have logged'],
   analytics: ['Analytics', 'Spending by category & trend'],
-  categories: ['Settings', 'Categories, people & payment types']
+  categories: ['Settings', 'Categories, people & payment types'],
+  wallets: ['Wallets', 'Who is holding how much']
 };
 
 document.getElementById('txDate').valueAsDate = new Date();
@@ -1417,6 +1462,7 @@ function switchTab(tabName){
     if (tabName === 'categories') loadCategories();
     else if (tabName === 'recent') loadRecentTransactions();
     else if (tabName === 'analytics') loadAnalytics();
+    else if (tabName === 'wallets') loadWallets();
 }
 
 // =========================================================
@@ -2439,6 +2485,118 @@ function renderTopDealers(byDealer){
             <span class="rank-amt">₹${formatINR(val)}</span>
         </div>
     `).join('');
+}
+
+// =========================================================
+// WALLETS: Gokul & Boopathy
+// Amounts come from the "Wallets" sheet tab; never touches ledger totals.
+// =========================================================
+let walletEntries = [];
+let walletBalances = {};
+
+function walletToday(){
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+}
+document.getElementById('walletDate').value = walletToday();
+
+function walletMoney(n){
+    return (n < 0 ? '-₹' : '₹') + Math.abs(n).toLocaleString('en-IN', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+}
+
+function walletEscape(v){
+    return String(v || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function walletBalance(person){
+    return Number(walletBalances[person]) || 0;
+}
+
+function walletRequest(url, options){
+    return fetch(url, options)
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success || !data.balances || !Array.isArray(data.entries)) {
+                throw new Error(data.error || 'Wallet backend is not set up yet');
+            }
+            walletEntries = data.entries;
+            walletBalances = data.balances;
+            renderWallets();
+        });
+}
+
+function loadWallets(){
+    const list = document.getElementById('walletList');
+    list.innerHTML = '<div class="section-spinner"><div class="ring"></div><span>Fetching balances…</span></div>';
+    return walletRequest(DEPLOYMENT_URL + '?' + new URLSearchParams({ action: 'getTransfers' }))
+        .catch(e => {
+            document.getElementById('walletGokul').textContent = '—';
+            document.getElementById('walletBoopathy').textContent = '—';
+            document.getElementById('walletSubmitBtn').disabled = true;
+            list.innerHTML = `<p style="color:var(--coral);font-size:12.5px;">Couldn't load: ${walletEscape(e.message)}</p>`;
+        });
+}
+
+function renderWallets(){
+    document.getElementById('walletGokul').textContent = walletMoney(walletBalance('Gokul'));
+    document.getElementById('walletBoopathy').textContent = walletMoney(walletBalance('Boopathy'));
+    const btn = document.getElementById('walletSubmitBtn');
+    if (!btn.classList.contains('is-loading')) btn.disabled = false;
+
+    const list = document.getElementById('walletList');
+    if (walletEntries.length === 0){
+        list.innerHTML = '<div class="empty-state"><p>No transfers yet.</p></div>';
+        return;
+    }
+    list.innerHTML = walletEntries.slice().reverse().map(e => {
+        const title = `${e.from || 'Added'} → ${e.to || 'Removed'}`;
+        return `
+            <div class="card">
+                <div class="card-header">
+                    <div class="card-title">${walletEscape(title)}</div>
+                    <div class="card-amount">${walletMoney(Number(e.amount) || 0)}</div>
+                </div>
+                <div class="card-meta"><span>${walletEscape(e.date)}</span></div>
+                <div class="card-footer">
+                    <span class="desc">${walletEscape(e.notes)}</span>
+                    <button class="btn btn-edit" data-id="${walletEscape(e.id)}" onclick="deleteWalletEntry(this)">Delete</button>
+                </div>
+            </div>`;
+    }).join('');
+}
+
+function addWalletEntry(){
+    const [from, to] = document.getElementById('walletAction').value.split('|');
+    const date = document.getElementById('walletDate').value;
+    const amount = Number(document.getElementById('walletAmount').value);
+    const notes = document.getElementById('walletNotes').value.trim();
+
+    if (!date || !(amount > 0)) {
+        showToast('Enter a date and an amount above 0', 'error');
+        return;
+    }
+    if (from && amount > walletBalance(from) &&
+        !confirm(`${from} has only ${walletMoney(walletBalance(from))}. Save anyway?`)) return;
+
+    const restoreButton = setButtonLoading('walletSubmitBtn', 'Saving...');
+    if (!restoreButton) return;
+
+    walletRequest(DEPLOYMENT_URL, { method: 'POST', body: JSON.stringify({ action: 'addTransfer', date, from, to, amount, notes }) })
+        .then(() => {
+            document.getElementById('walletAmount').value = '';
+            document.getElementById('walletNotes').value = '';
+            showToast('Saved', 'success');
+        })
+        .catch(e => showToast('Error: ' + e.message, 'error'))
+        .finally(() => restoreButton());
+}
+
+function deleteWalletEntry(button){
+    if (!confirm('Delete this entry? The balances will change back.')) return;
+    button.disabled = true;
+    walletRequest(DEPLOYMENT_URL, { method: 'POST', body: JSON.stringify({ action: 'deleteTransfer', id: button.dataset.id }) })
+        .then(() => showToast('Deleted', 'success'))
+        .catch(e => { button.disabled = false; showToast('Error: ' + e.message, 'error'); });
 }
 
 // =========================================================
