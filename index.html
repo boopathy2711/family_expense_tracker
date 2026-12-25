@@ -297,7 +297,7 @@
   .legend-dot{width:9px;height:9px;border-radius:3px;flex:none;}
   .legend-name{flex:1;color:var(--ink);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
   .legend-bar-track{flex:1;height:6px;background:var(--paper);border-radius:4px;overflow:hidden;min-width:40px;}
-  .legend-bar-fill{height:100%;border-radius:4px;}
+  .legend-bar-fill{display:block;height:100%;border-radius:4px;}
   .legend-amt{font-family:var(--font-data);font-weight:600;color:var(--ink);white-space:nowrap;}
 
   .rank-list{display:flex;flex-direction:column;gap:10px;}
@@ -345,6 +345,24 @@
 
   .coco-line{font-size:11.5px;color:var(--ink-soft);display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;}
   .coco-line span b{color:var(--ink);font-family:var(--font-data);font-weight:600;}
+
+  /* ===== FILTERS ===== */
+  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:13px;}
+  .chip{background:var(--paper);border:1.5px solid var(--line);color:var(--ink);border-radius:999px;padding:7px 13px;font-size:11.5px;font-weight:600;cursor:pointer;}
+  .chip.active{background:var(--palm);border-color:var(--palm);color:#fff;}
+
+  /* ===== SETTINGS ===== */
+  .set-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px;}
+  .set-tab{background:var(--paper);border:1.5px solid var(--line);border-radius:var(--radius-sm);padding:9px 4px;cursor:pointer;color:var(--ink-soft);font-size:11px;font-weight:700;}
+  .set-tab b{display:block;font-family:var(--font-data);font-size:17px;color:var(--ink);}
+  .set-tab.active{background:var(--palm);border-color:var(--palm);color:#fff;}
+  .set-tab.active b{color:#fff;}
+  .set-panel{display:none;}
+  .set-panel.active{display:block;}
+  .set-add{display:flex;gap:8px;margin-bottom:12px;}
+  .set-add input{flex:1;}
+  .set-add .btn{width:auto;padding:0 18px;}
+  .set-save{position:sticky;bottom:0;background:var(--paper-2);padding:10px 0 2px;}
 
   /* ===== LOADING ===== */
   .splash{
@@ -702,18 +720,23 @@
       <section id="recent" class="view">
         <div class="view-head"><h2><svg class="icon"><use href="#i-list"/></svg>Recent Transactions</h2></div>
         <div class="panel form-wide">
-          <div class="row">
-            <div class="form-group"><label>From date</label><input type="date" id="filterFrom"></div>
-            <div class="form-group"><label>To date</label><input type="date" id="filterTo"></div>
+          <div class="form-group">
+            <input type="search" id="filterText" placeholder="Search description, dealer or notes" oninput="applyTxFilters()">
+          </div>
+          <div class="chips" id="filterChips">
+            <button class="chip" data-range="this-month" onclick="setFilterRange('this-month')">This month</button>
+            <button class="chip" data-range="last-month" onclick="setFilterRange('last-month')">Last month</button>
+            <button class="chip" onclick="clearTxFilters()">Clear all</button>
           </div>
           <div class="row">
-            <div class="form-group"><label>Type</label><select id="filterType"><option value="">All types</option></select></div>
-            <div class="form-group"><label>Category</label><select id="filterCategory"><option value="">All categories</option></select></div>
+            <div class="form-group"><label>From date</label><input type="date" id="filterFrom" onchange="applyTxFilters()"></div>
+            <div class="form-group"><label>To date</label><input type="date" id="filterTo" onchange="applyTxFilters()"></div>
           </div>
           <div class="row">
-            <button class="btn btn-primary" id="filterApplyBtn" onclick="applyTxFilters()">Filter</button>
-            <button class="btn btn-secondary" onclick="clearTxFilters()">Clear</button>
+            <div class="form-group"><label>Type</label><select id="filterType" onchange="applyTxFilters()"><option value="">All types</option></select></div>
+            <div class="form-group"><label>Category</label><select id="filterCategory" onchange="applyTxFilters()"><option value="">All categories</option></select></div>
           </div>
+          <div class="form-group" style="margin-bottom:0;"><label>Paid by / Received by</label><select id="filterPaidBy" onchange="applyTxFilters()"><option value="">Everyone</option></select></div>
         </div>
         <div class="view-caption" id="filterInfo" style="margin:0 0 10px;"></div>
         <div id="recentList"></div>
@@ -724,15 +747,22 @@
         <div class="view-head">
           <h2><svg class="icon"><use href="#i-chart"/></svg>Analytics</h2>
           <div class="analytics-filter">
-            <select id="analyticsRange" onchange="renderAnalytics()">
-              <option value="30">This Month</option>
-              <option value="90">Last 3 Months</option>
-              <option value="180">Last 6 Months</option>
-              <option value="all" selected>All Available</option>
+            <select id="analyticsRange" onchange="changeAnalyticsRange()">
+              <option value="this-month">This Month</option>
+              <option value="last-month">Last Month</option>
+              <option value="3-months">Last 3 Months</option>
+              <option value="6-months">Last 6 Months</option>
+              <option value="this-year">This Year</option>
+              <option value="all" selected>All Time</option>
+              <option value="custom">Custom dates</option>
             </select>
           </div>
         </div>
-        <div class="view-caption">Based on the transaction history your sheet returns. Trend chart always shows the last 6 months.</div>
+        <div class="row form-wide" id="analyticsCustom" style="display:none;">
+          <div class="form-group"><label>From date</label><input type="date" id="analyticsFrom" onchange="renderAnalytics()"></div>
+          <div class="form-group"><label>To date</label><input type="date" id="analyticsTo" onchange="renderAnalytics()"></div>
+        </div>
+        <div class="view-caption">All entries in the Transactions sheet. Trend chart always shows the last 6 months.</div>
 
         <div class="stat-grid" id="analyticsSummary"></div>
 
@@ -765,24 +795,27 @@
       <section id="categories" class="view">
         <div class="view-head"><h2><svg class="icon"><use href="#i-gear"/></svg>Categories &amp; Settings</h2></div>
 
-        <div class="panel">
-          <div class="section-title"><svg class="icon" style="width:13px;height:13px;"><use href="#i-up"/></svg>Income Categories</div>
-          <div id="incomeList"></div>
-          <button class="btn btn-add" onclick="addIncomeCategory()"><svg class="icon" style="width:14px;height:14px;"><use href="#i-plus-sm"/></svg>Add</button>
+        <div class="panel form-wide">
+          <div class="set-tabs">
+            <button class="set-tab active" data-set="income" onclick="showSettingsTab('income')"><b id="count-income">–</b>Income</button>
+            <button class="set-tab" data-set="expense" onclick="showSettingsTab('expense')"><b id="count-expense">–</b>Expense</button>
+            <button class="set-tab" data-set="family" onclick="showSettingsTab('family')"><b id="count-family">–</b>Family</button>
+            <button class="set-tab" data-set="payment" onclick="showSettingsTab('payment')"><b id="count-payment">–</b>Payment</button>
+          </div>
 
-          <div class="section-title"><svg class="icon" style="width:13px;height:13px;"><use href="#i-down"/></svg>Expense Categories</div>
-          <div id="expenseList"></div>
-          <button class="btn btn-add" onclick="addExpenseCategory()"><svg class="icon" style="width:14px;height:14px;"><use href="#i-plus-sm"/></svg>Add</button>
+          <div class="set-add">
+            <input type="text" id="settingsNewName" placeholder="New income category" onkeydown="if(event.key==='Enter')addSettingsItem()">
+            <button class="btn btn-add" onclick="addSettingsItem()">Add</button>
+          </div>
 
-          <div class="section-title"><svg class="icon" style="width:13px;height:13px;"><use href="#i-user"/></svg>Family Members</div>
-          <div id="familyList"></div>
-          <button class="btn btn-add" onclick="addFamilyMember()"><svg class="icon" style="width:14px;height:14px;"><use href="#i-plus-sm"/></svg>Add</button>
+          <div class="set-panel active" id="set-income"><div id="incomeList"></div></div>
+          <div class="set-panel" id="set-expense"><div id="expenseList"></div></div>
+          <div class="set-panel" id="set-family"><div id="familyList"></div></div>
+          <div class="set-panel" id="set-payment"><div id="paymentList"></div></div>
 
-          <div class="section-title"><svg class="icon" style="width:13px;height:13px;"><use href="#i-card"/></svg>Payment Methods</div>
-          <div id="paymentList"></div>
-          <button class="btn btn-add" onclick="addPaymentMethod()"><svg class="icon" style="width:14px;height:14px;"><use href="#i-plus-sm"/></svg>Add</button>
-
-          <button class="btn btn-primary" id="saveCategoriesBtn" onclick="saveCategories()" style="margin-top:20px;"><svg class="icon" style="width:15px;height:15px;"><use href="#i-check"/></svg>Save Changes</button>
+          <div class="set-save">
+            <button class="btn btn-primary" id="saveCategoriesBtn" onclick="saveCategories()" disabled><svg class="icon" style="width:15px;height:15px;"><use href="#i-check"/></svg>Save Changes</button>
+          </div>
         </div>
       </section>
 
@@ -993,7 +1026,6 @@ let categories = {
 };
 
 let recentTransactionsData = [];      // used by Recent tab + Edit
-let analyticsTransactions = null;     // points to the same shared transaction cache
 let transactionsCache = null;         // shared frontend cache for Recent + Analytics
 let categoriesCache = null;            // frontend cache for Categories
 let transactionsCacheTime = 0;
@@ -1475,7 +1507,7 @@ function switchTab(tabName){
     }
 
     if (tabName === 'categories') loadCategories();
-    else if (tabName === 'recent') { if (txFilters) searchTransactions(); else loadRecentTransactions(); }
+    else if (tabName === 'recent') { if (txFilters) refreshFiltered(); else loadRecentTransactions(); }
     else if (tabName === 'analytics') loadAnalytics();
     else if (tabName === 'wallets') loadWallets();
 }
@@ -1727,7 +1759,7 @@ function addTransaction() {
                 transactionsCache = null;
                 transactionsCacheTime = 0;
                 recentTransactionsData = [];
-                analyticsTransactions = null;
+                invalidateAllTransactions();
                 showToast('Transaction added', 'success');
                 resetTransactionForm();
                 loadDashboardStats();
@@ -1769,7 +1801,7 @@ function updateTransaction(row) {
                 transactionsCache = null;
                 transactionsCacheTime = 0;
                 recentTransactionsData = [];
-                analyticsTransactions = null;
+                invalidateAllTransactions();
                 showToast('Transaction updated', 'success');
                 cancelEdit();
                 loadDashboardStats();
@@ -2070,61 +2102,88 @@ function renderCoconutHistory(){
 // =========================================================
 // CATEGORY SETTINGS (unchanged payload)
 // =========================================================
-function renderCategoryLists() {
-    document.getElementById('incomeList').innerHTML = categories.incomeCategories
-        .map((cat, idx) => `
-            <div class="category-item">
-                <input type="text" value="${cat}" data-type="income" data-idx="${idx}">
-                <button class="btn-remove" onclick="removeCategory('income', ${idx})"><svg class="icon"><use href="#i-close"/></svg></button>
-            </div>
-        `).join('');
+const SETTINGS_GROUPS = {
+    income:  { key: 'incomeCategories',  list: 'incomeList',  label: 'income category' },
+    expense: { key: 'expenseCategories', list: 'expenseList', label: 'expense category' },
+    family:  { key: 'familyMembers',     list: 'familyList',  label: 'family member' },
+    payment: { key: 'paymentMethods',    list: 'paymentList', label: 'payment method' }
+};
+let settingsDraft = null;     // edits stay here until saved
+let settingsDirty = false;
+let settingsTab = 'income';
 
-    document.getElementById('expenseList').innerHTML = categories.expenseCategories
-        .map((cat, idx) => `
-            <div class="category-item">
-                <input type="text" value="${cat}" data-type="expense" data-idx="${idx}">
-                <button class="btn-remove" onclick="removeCategory('expense', ${idx})"><svg class="icon"><use href="#i-close"/></svg></button>
-            </div>
-        `).join('');
-
-    document.getElementById('familyList').innerHTML = categories.familyMembers
-        .map((cat, idx) => `
-            <div class="category-item">
-                <input type="text" value="${cat}" data-type="family" data-idx="${idx}">
-                <button class="btn-remove" onclick="removeCategory('family', ${idx})"><svg class="icon"><use href="#i-close"/></svg></button>
-            </div>
-        `).join('');
-
-    document.getElementById('paymentList').innerHTML = categories.paymentMethods
-        .map((cat, idx) => `
-            <div class="category-item">
-                <input type="text" value="${cat}" data-type="payment" data-idx="${idx}">
-                <button class="btn-remove" onclick="removeCategory('payment', ${idx})"><svg class="icon"><use href="#i-close"/></svg></button>
-            </div>
-        `).join('');
+function escapeAttr(v){
+    return String(v).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
 }
 
-function addIncomeCategory() { categories.incomeCategories.push('New'); renderCategoryLists(); }
-function addExpenseCategory() { categories.expenseCategories.push('New'); renderCategoryLists(); }
-function addFamilyMember() { categories.familyMembers.push('New'); renderCategoryLists(); }
-function addPaymentMethod() { categories.paymentMethods.push('New'); renderCategoryLists(); }
+function renderCategoryLists() {
+    // Keep unsaved edits when the data is loaded again.
+    if (!settingsDirty) settingsDraft = JSON.parse(JSON.stringify(categories));
+    renderSettings();
+}
+
+function renderSettings() {
+    if (!settingsDraft) return;
+    Object.entries(SETTINGS_GROUPS).forEach(([type, group]) => {
+        const items = settingsDraft[group.key];
+        document.getElementById('count-' + type).textContent = items.length;
+        document.getElementById(group.list).innerHTML = items.length
+            ? items.map((name, idx) => `
+                <div class="category-item">
+                    <input type="text" value="${escapeAttr(name)}" aria-label="Name" oninput="renameSettingsItem('${type}', ${idx}, this.value)">
+                    <button class="btn-remove" title="Remove" onclick="removeCategory('${type}', ${idx})"><svg class="icon"><use href="#i-close"/></svg></button>
+                </div>`).join('')
+            : '<div class="empty-state"><p>Nothing added yet</p></div>';
+    });
+    const button = document.getElementById('saveCategoriesBtn');
+    if (!button.classList.contains('is-loading')) button.disabled = !settingsDirty;
+}
+
+function showSettingsTab(type) {
+    settingsTab = type;
+    document.querySelectorAll('.set-tab').forEach(b => b.classList.toggle('active', b.dataset.set === type));
+    document.querySelectorAll('.set-panel').forEach(p => p.classList.toggle('active', p.id === 'set-' + type));
+    document.getElementById('settingsNewName').placeholder = 'New ' + SETTINGS_GROUPS[type].label;
+    document.getElementById('settingsNewName').value = '';
+}
+
+function markSettingsDirty() {
+    settingsDirty = true;
+    document.getElementById('saveCategoriesBtn').disabled = false;
+}
+
+function renameSettingsItem(type, idx, value) {
+    settingsDraft[SETTINGS_GROUPS[type].key][idx] = value;
+    markSettingsDirty();
+}
+
+function addSettingsItem() {
+    const input = document.getElementById('settingsNewName');
+    const name = input.value.trim();
+    if (!name || !settingsDraft) return;
+    const items = settingsDraft[SETTINGS_GROUPS[settingsTab].key];
+    if (items.some(i => i.trim().toLowerCase() === name.toLowerCase())) {
+        showToast('That name is already in the list', 'error');
+        return;
+    }
+    items.unshift(name);       // shown at the top so you can see it
+    input.value = '';
+    markSettingsDirty();
+    renderSettings();
+}
 
 function removeCategory(type, idx) {
-    if (type === 'income') categories.incomeCategories.splice(idx, 1);
-    else if (type === 'expense') categories.expenseCategories.splice(idx, 1);
-    else if (type === 'family') categories.familyMembers.splice(idx, 1);
-    else if (type === 'payment') categories.paymentMethods.splice(idx, 1);
-    renderCategoryLists();
+    settingsDraft[SETTINGS_GROUPS[type].key].splice(idx, 1);
+    markSettingsDirty();
+    renderSettings();
 }
 
 function saveCategories() {
-    const data = {
-        action: 'updateCategories',
-        incomeCategories: Array.from(document.querySelectorAll('#incomeList input')).map(el => el.value),
-        expenseCategories: Array.from(document.querySelectorAll('#expenseList input')).map(el => el.value),
-        familyMembers: Array.from(document.querySelectorAll('#familyList input')).map(el => el.value),
-        paymentMethods: Array.from(document.querySelectorAll('#paymentList input')).map(el => el.value)
-    };
+    if (!settingsDraft) return;
+    const data = { action: 'updateCategories' };
+    Object.values(SETTINGS_GROUPS).forEach(g => {
+        data[g.key] = settingsDraft[g.key].map(v => v.trim()).filter(Boolean);
+    });
 
     const restoreButton = setButtonLoading('saveCategoriesBtn', 'Saving Changes...');
     if (!restoreButton) return;
@@ -2134,6 +2193,7 @@ function saveCategories() {
         .then(result => {
             if (result.success) {
                 showToast('Changes saved', 'success');
+                settingsDirty = false;
                 categoriesCache = null;
                 categoriesCacheTime = 0;
                 loadCategories(true);
@@ -2142,7 +2202,7 @@ function saveCategories() {
             }
         })
         .catch(e => showToast('Error: ' + e.message, 'error'))
-        .finally(() => restoreButton());
+        .finally(() => { restoreButton(); renderSettings(); });
 }
 
 // =========================================================
@@ -2154,7 +2214,6 @@ function loadRecentTransactions(forceRefresh = false) {
     // Instant render from cache.
     if (!forceRefresh && transactionsCache && (now - transactionsCacheTime < CACHE_TTL)) {
         recentTransactionsData = transactionsCache;
-        analyticsTransactions = transactionsCache;
         renderRecentTransactions();
         return Promise.resolve(transactionsCache);
     }
@@ -2162,7 +2221,6 @@ function loadRecentTransactions(forceRefresh = false) {
     // If cache exists but is stale, show it immediately and refresh in background.
     if (!forceRefresh && transactionsCache) {
         recentTransactionsData = transactionsCache;
-        analyticsTransactions = transactionsCache;
         renderRecentTransactions();
     } else {
         document.getElementById('recentList').innerHTML = `
@@ -2178,7 +2236,6 @@ function loadRecentTransactions(forceRefresh = false) {
                 transactionsCache = data.transactions;
                 transactionsCacheTime = Date.now();
                 recentTransactionsData = transactionsCache;
-                analyticsTransactions = transactionsCache;
                 renderRecentTransactions();
                 return transactionsCache;
             }
@@ -2190,7 +2247,6 @@ function loadRecentTransactions(forceRefresh = false) {
             // Do not destroy good cached data when refresh fails.
             if (transactionsCache) {
                 recentTransactionsData = transactionsCache;
-                analyticsTransactions = transactionsCache;
                 renderRecentTransactions();
                 return transactionsCache;
             }
@@ -2247,8 +2303,48 @@ function transactionCardHTML(tx) {
 // ---------------------------------------------------------
 let txFilters = null;      // null = normal "recent" list
 let txResults = [];
-let txTotal = 0;
-let txSearchId = 0;        // ignores replies from older searches
+const TX_SHOW_LIMIT = 200;
+
+// Full history, shared by the filters and Analytics
+let allTransactions = null;
+let allTxRequest = null;
+let allTxVersion = 0;
+
+function invalidateAllTransactions() {
+    allTransactions = null;
+    allTxRequest = null;
+    allTxVersion++;
+}
+
+function fetchAllTransactions() {
+    if (allTxRequest) return allTxRequest;
+    const version = allTxVersion;
+    const request = fetch(DEPLOYMENT_URL + '?' + new URLSearchParams({ action: 'getAllTransactions' }))
+        .then(r => r.json())
+        .then(data => {
+            if (!data.success || !Array.isArray(data.transactions)) {
+                throw new Error(data.error === 'Invalid action'
+                    ? 'The Apps Script needs a New version deployment'
+                    : data.error || 'Could not load transactions');
+            }
+            // An entry was saved while this was loading: ask again.
+            if (version !== allTxVersion) return fetchAllTransactions();
+            allTransactions = data.transactions;
+            return allTransactions;
+        })
+        .finally(() => { if (allTxRequest === request) allTxRequest = null; });
+    allTxRequest = request;
+    return request;
+}
+
+function monthRange(monthsBack, count = 1) {
+    const now = new Date();
+    const iso = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    return {
+        from: iso(new Date(now.getFullYear(), now.getMonth() - monthsBack, 1)),
+        to: iso(new Date(now.getFullYear(), now.getMonth() - monthsBack + count, 0))
+    };
+}
 
 function populateFilterDropdowns() {
     const fill = (id, label, values) => {
@@ -2261,66 +2357,99 @@ function populateFilterDropdowns() {
     fill('filterType', 'All types', categories.transactionTypes);
     fill('filterCategory', 'All categories',
         [...new Set([...categories.expenseCategories, ...categories.incomeCategories])]);
+    fill('filterPaidBy', 'Everyone', categories.familyMembers);
+}
+
+function setFilterRange(name) {
+    const range = monthRange(name === 'last-month' ? 1 : 0);
+    document.getElementById('filterFrom').value = range.from;
+    document.getElementById('filterTo').value = range.to;
+    applyTxFilters();
+}
+
+function readTxFilters() {
+    const value = id => document.getElementById(id).value;
+    return {
+        text: value('filterText').trim().toLowerCase(),
+        from: value('filterFrom'),
+        to: value('filterTo'),
+        type: value('filterType'),
+        category: value('filterCategory'),
+        paidBy: value('filterPaidBy')
+    };
+}
+
+function highlightFilterChips() {
+    const from = document.getElementById('filterFrom').value;
+    const to = document.getElementById('filterTo').value;
+    document.querySelectorAll('#filterChips [data-range]').forEach(chip => {
+        const range = monthRange(chip.dataset.range === 'last-month' ? 1 : 0);
+        chip.classList.toggle('active', from === range.from && to === range.to);
+    });
 }
 
 function applyTxFilters() {
-    const filters = {
-        from: document.getElementById('filterFrom').value,
-        to: document.getElementById('filterTo').value,
-        type: document.getElementById('filterType').value,
-        category: document.getElementById('filterCategory').value
-    };
+    const filters = readTxFilters();
+    highlightFilterChips();
     if (!Object.values(filters).some(Boolean)) { clearTxFilters(); return; }
-    if (filters.from && filters.to && filters.from > filters.to) {
-        showToast('From date is after To date', 'error');
-        return;
-    }
     txFilters = filters;
-    searchTransactions();
+    renderFilteredTransactions();
 }
 
 function clearTxFilters() {
-    ['filterFrom', 'filterTo', 'filterType', 'filterCategory']
+    ['filterText', 'filterFrom', 'filterTo', 'filterType', 'filterCategory', 'filterPaidBy']
         .forEach(id => document.getElementById(id).value = '');
     txFilters = null;
     txResults = [];
-    txSearchId++;
+    highlightFilterChips();
     document.getElementById('filterInfo').textContent = '';
     loadRecentTransactions().catch(e => console.error(e));
 }
 
-function searchTransactions() {
-    const searchId = ++txSearchId;
-    const info = document.getElementById('filterInfo');
-    const list = document.getElementById('recentList');
-    info.textContent = '';
-    list.innerHTML = '<div class="section-spinner"><div class="ring"></div><span>Searching…</span></div>';
+// Fetches fresh data when the Recent tab is opened with filters on.
+function refreshFiltered() {
+    renderFilteredTransactions();
+    fetchAllTransactions().then(renderFilteredTransactions).catch(showFilterError);
+}
 
-    const params = new URLSearchParams({ action: 'searchTransactions', ...txFilters });
-    fetch(DEPLOYMENT_URL + '?' + params)
-        .then(r => r.json())
-        .then(data => {
-            if (searchId !== txSearchId) return;
-            if (!data.success || !Array.isArray(data.transactions)) {
-                throw new Error(data.error || 'Search failed');
-            }
-            txResults = data.transactions;
-            txTotal = data.total;
-            renderFilteredTransactions();
-        })
-        .catch(e => {
-            if (searchId !== txSearchId) return;
-            txResults = [];
-            list.innerHTML = '<p style="color:var(--coral);font-size:12.5px;">Couldn\'t search. Please try again.</p>';
-            console.error('Search failed:', e);
-        });
+function showFilterError(e) {
+    console.error('Filter load failed:', e);
+    if (!txFilters || allTransactions) return;
+    document.getElementById('filterInfo').textContent = '';
+    document.getElementById('recentList').innerHTML =
+        `<p style="color:var(--coral);font-size:12.5px;">${escapeAttr(e.message)}</p>`;
 }
 
 function renderFilteredTransactions() {
-    document.getElementById('filterInfo').textContent = txTotal > txResults.length
-        ? `Showing latest ${txResults.length} of ${txTotal} matches. Narrow the dates to see the rest.`
-        : `${txTotal} match${txTotal === 1 ? '' : 'es'}`;
-    document.getElementById('recentList').innerHTML = txResults.length
+    if (!txFilters) return;
+    const list = document.getElementById('recentList');
+    const info = document.getElementById('filterInfo');
+
+    if (!allTransactions) {
+        info.textContent = '';
+        list.innerHTML = '<div class="section-spinner"><div class="ring"></div><span>Searching…</span></div>';
+        fetchAllTransactions().then(renderFilteredTransactions).catch(showFilterError);
+        return;
+    }
+
+    const f = txFilters;
+    const same = (a, b) => String(a || '').trim() === b;
+    const matches = allTransactions.filter(tx =>
+        (!f.from || tx.rawDate >= f.from) &&
+        (!f.to || tx.rawDate <= f.to) &&
+        (!f.type || same(tx.type, f.type)) &&
+        (!f.category || same(tx.category, f.category)) &&
+        (!f.paidBy || same(tx.paidBy, f.paidBy)) &&
+        (!f.text || [tx.description, tx.dealer, tx.notes, tx.category]
+            .join(' ').toLowerCase().includes(f.text))
+    );
+    txResults = matches.slice(0, TX_SHOW_LIMIT);
+
+    const sum = key => matches.reduce((total, tx) => total + (Number(tx[key]) || 0), 0);
+    info.textContent = `${matches.length} match${matches.length === 1 ? '' : 'es'} · ` +
+        `Income ₹${formatINR(sum('income'))} · Expense ₹${formatINR(sum('expense'))}` +
+        (matches.length > TX_SHOW_LIMIT ? ` · showing latest ${TX_SHOW_LIMIT}` : '');
+    list.innerHTML = txResults.length
         ? txResults.map(transactionCardHTML).join('')
         : '<div class="empty-state"><p>No transactions match these filters</p></div>';
 }
@@ -2366,53 +2495,49 @@ function loadDashboardStats() {
 }
 
 // =========================================================
-// ANALYTICS — client-side aggregation of the same
-// getRecentTransactions data, grouped by category
+// ANALYTICS — totals from the full Transactions sheet
 // =========================================================
 let analyticsError = null;
 
-function loadAnalytics(forceRefresh = false){
-    // Reuse the same transaction cache used by Recent Transactions.
-    if (!forceRefresh && transactionsCache && (Date.now() - transactionsCacheTime < CACHE_TTL)) {
-        analyticsTransactions = transactionsCache;
-        renderAnalytics();
-        return Promise.resolve(transactionsCache);
-    }
-
-    if (transactionsCache) {
-        // Show cached analytics immediately while Recent refreshes.
-        analyticsTransactions = transactionsCache;
-        renderAnalytics();
+function loadAnalytics(){
+    if (allTransactions) {
+        renderAnalytics();        // show what we have, then refresh
     } else {
         document.getElementById('analyticsSummary').innerHTML = `
             <div class="section-spinner" style="grid-column:1/-1;">
                 <div class="ring"></div><span>Crunching your numbers…</span>
             </div>`;
     }
+    return fetchAllTransactions()
+        .then(() => { analyticsError = null; renderAnalytics(); })
+        .catch(e => { analyticsError = e.message || 'Connection error'; renderAnalytics(); });
+}
 
-    // One shared loader: this updates both Recent and Analytics caches.
-    return loadRecentTransactions(forceRefresh)
-        .then(data => {
-            analyticsTransactions = data;
-            analyticsError = null;
-            renderAnalytics();
-            return data;
-        })
-        .catch(e => {
-            analyticsError = e.message || 'Connection error';
-            // Keep rendering cached data if available.
-            if (transactionsCache) {
-                analyticsTransactions = transactionsCache;
-                renderAnalytics();
-            } else {
-                renderAnalytics();
-            }
-            return null;
-        });
+function changeAnalyticsRange(){
+    const custom = document.getElementById('analyticsRange').value === 'custom';
+    document.getElementById('analyticsCustom').style.display = custom ? 'grid' : 'none';
+    renderAnalytics();
+}
+
+function analyticsDates(){
+    const range = document.getElementById('analyticsRange').value;
+    if (range === 'this-month') return monthRange(0);
+    if (range === 'last-month') return monthRange(1);
+    if (range === '3-months') return monthRange(2, 3);
+    if (range === '6-months') return monthRange(5, 6);
+    if (range === 'this-year') {
+        const year = new Date().getFullYear();
+        return { from: `${year}-01-01`, to: `${year}-12-31` };
+    }
+    if (range === 'custom') return {
+        from: document.getElementById('analyticsFrom').value,
+        to: document.getElementById('analyticsTo').value
+    };
+    return { from: '', to: '' };
 }
 
 function parseTxDate(tx){
-    const raw = tx.rawDate || tx.date;
+    const raw = tx.rawDate ? tx.rawDate + 'T00:00:00' : tx.date;
     const d = new Date(raw);
     return isNaN(d.getTime()) ? null : d;
 }
@@ -2423,26 +2548,17 @@ function formatINR(num){
 }
 
 function renderAnalytics(){
-    const list = analyticsTransactions || [];
-    const rangeVal = document.getElementById('analyticsRange').value;
-    let cutoff = null;
-    if (rangeVal !== 'all'){
-        cutoff = new Date();
-        cutoff.setDate(cutoff.getDate() - parseInt(rangeVal, 10));
-    }
-
-    const filtered = list.filter(tx => {
-        if (!cutoff) return true;
-        const d = parseTxDate(tx);
-        return d ? d >= cutoff : true;
-    });
+    const list = allTransactions || [];
+    const { from, to } = analyticsDates();
+    const filtered = list.filter(tx =>
+        (!from || tx.rawDate >= from) && (!to || tx.rawDate <= to));
 
     if (filtered.length === 0){
         const msg = analyticsError
             ? `Couldn't load transactions: ${analyticsError}`
             : (list.length === 0
                 ? 'Add a few transactions to see category analytics here.'
-                : 'No transactions fall in the selected date range — try "All Available".');
+                : 'No transactions fall in the selected date range — try "All Time".');
         document.getElementById('analyticsSummary').innerHTML = `
             <div class="stat-card ${analyticsError ? 'neg' : ''}" style="grid-column:1/-1;">
                 <div class="slabel"><svg class="icon" style="width:13px;height:13px;"><use href="#i-alert"/></svg>${analyticsError ? 'Connection issue' : 'No data'}</div>
@@ -2458,18 +2574,20 @@ function renderAnalytics(){
     let totalIncome = 0, totalExpense = 0;
     const expenseByCat = {}, incomeByCat = {}, byDealer = {};
 
+    // Same Income (J) and Expense (K) columns the sheet uses.
     filtered.forEach(tx => {
-        const isIncome = parseFloat(tx.income) > 0;
-        const amt = Math.abs(parseFloat(tx.amount)) || 0;
+        const income = Number(tx.income) || 0;
+        const expense = Number(tx.expense) || 0;
         const cat = tx.category || 'Uncategorized';
-        if (isIncome){
-            totalIncome += amt;
-            incomeByCat[cat] = (incomeByCat[cat] || 0) + amt;
-        } else {
-            totalExpense += amt;
-            expenseByCat[cat] = (expenseByCat[cat] || 0) + amt;
-            const dealer = (tx.dealer || '').trim();
-            if (dealer) byDealer[dealer] = (byDealer[dealer] || 0) + amt;
+        if (income > 0){
+            totalIncome += income;
+            incomeByCat[cat] = (incomeByCat[cat] || 0) + income;
+        }
+        if (expense > 0){
+            totalExpense += expense;
+            expenseByCat[cat] = (expenseByCat[cat] || 0) + expense;
+            const dealer = String(tx.dealer || '').trim();
+            if (dealer) byDealer[dealer] = (byDealer[dealer] || 0) + expense;
         }
     });
 
@@ -2508,6 +2626,7 @@ function renderCategoryChart(canvasId, legendId, dataObj, total){
     const values = entries.map(e => e[1]);
     const colors = labels.map((_, i) => colorForIndex(i));
     const canvasEl = document.getElementById(canvasId);
+    if (!canvasEl) return;     // chart library missing: message already shown
 
     if (typeof Chart === 'undefined') {
         canvasEl.parentElement.innerHTML = '<div style="font-size:11.5px;color:var(--ink-soft);padding:20px 0;text-align:center;">Chart library couldn\'t load — totals are still below.</div>';
@@ -2557,12 +2676,12 @@ function renderTrendChart(allTx){
         if (!d) return;
         const key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
         if (!byKey[key]) return;
-        const amt = Math.abs(parseFloat(tx.amount)) || 0;
-        if (parseFloat(tx.income) > 0) byKey[key].income += amt;
-        else byKey[key].expense += amt;
+        byKey[key].income += Number(tx.income) || 0;
+        byKey[key].expense += Number(tx.expense) || 0;
     });
 
     const trendCanvas = document.getElementById('chartTrend');
+    if (!trendCanvas) return;     // chart library missing: message already shown
     if (typeof Chart === 'undefined') {
         trendCanvas.parentElement.innerHTML = '<div style="font-size:11.5px;color:var(--ink-soft);padding:20px 0;text-align:center;">Chart library couldn\'t load. Monthly totals: ' +
             months.map(m => `${m.label} — In ₹${formatINR(m.income)} / Out ₹${formatINR(m.expense)}`).join(', ') + '</div>';
